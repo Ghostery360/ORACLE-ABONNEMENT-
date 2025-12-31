@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oracle Pro - Serveur Activation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #3b82f6; --bg: #030406; --card: #0f172a; --text: #f8fafc;
+        }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg);
+            background-image: radial-gradient(circle at top right, #1e3a8a, transparent);
+            color: var(--text);
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; margin: 0; padding: 20px;
+        }
+        .container {
+            background: var(--card);
+            padding: 35px;
+            border-radius: 30px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+            max-width: 450px; width: 100%;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        h1 { font-weight: 900; text-align: center; margin-bottom: 5px; font-size: 26px; letter-spacing: -1px; }
+        p.subtitle { text-align: center; font-size: 13px; color: #64748b; margin-bottom: 30px; }
+        
+        .pack-selector { display: grid; gap: 15px; margin-bottom: 25px; }
+        .pack-option {
+            background: rgba(255,255,255,0.02);
+            border: 2px solid rgba(255,255,255,0.05);
+            padding: 20px; border-radius: 20px;
+            cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+            transition: all 0.3s ease;
+        }
+        .pack-option:hover { background: rgba(255,255,255,0.05); border-color: rgba(59, 130, 246, 0.3); }
+        .pack-option.active { 
+            background: rgba(59, 130, 246, 0.15); 
+            border-color: var(--primary); 
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+        }
+        .pack-info b { font-size: 18px; }
+        .pack-price { font-weight: 900; color: #10b981; font-size: 20px; }
+
+        label { display: block; margin-top: 15px; font-size: 14px; color: #94a3b8; font-weight: 600; }
+        input {
+            width: 100%; padding: 14px; margin-top: 8px;
+            background: #020617; border: 1px solid #1e293b;
+            border-radius: 12px; color: white; box-sizing: border-box; outline: none; font-size: 16px;
+        }
+        input:focus { border-color: var(--primary); }
+
+        #payButton {
+            background-color: var(--primary);
+            color: white; padding: 20px; font-size: 17px; font-weight: 900;
+            border: none; border-radius: 18px; cursor: pointer;
+            margin-top: 30px; width: 100%; transition: 0.4s;
+            text-transform: uppercase;
+        }
+        #payButton:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(37, 99, 235, 0.3); }
+        #payButton:disabled { background-color: #1e293b; color: #475569; cursor: not-allowed; }
+        
+        .loader { display: none; text-align: center; margin-top: 20px; color: var(--primary); font-weight: bold; }
+        .error { color: #f87171; text-align: center; margin-top: 15px; font-size: 14px; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ORACLE PRO <span style="color:var(--primary)">API</span></h1>
+        <p class="subtitle">Sélectionnez vos requêtes serveur</p>
+        
+        <div class="pack-selector" id="packSelector">
+            <div class="pack-option" data-amount="1400" data-req="35">
+                <div class="pack-info">
+                    <b>35 Requêtes</b>
+                </div>
+                <div class="pack-price">1400F</div>
+            </div>
+
+            <div class="pack-option" data-amount="2700" data-req="60">
+                <div class="pack-info">
+                    <b>60 Requêtes</b>
+                </div>
+                <div class="pack-price">2700F</div>
+            </div>
+        </div>
+
+        <label for="clientName">Nom Complet</label>
+        <input type="text" id="clientName" placeholder="Ahmed Traoré" required>
+        
+        <label for="clientNumber">Numéro de Téléphone</label>
+        <input type="tel" id="clientNumber" placeholder="Ex: 00000000" required>
+        
+        <button id="payButton">ACTIVER LE SERVEUR</button>
+        <div class="loader" id="loader">CONNEXION SERVEUR...</div>
+        <div class="error" id="error"></div>
+    </div>
+
+    <script type="module">
+        import { FusionPay } from "https://esm.sh/fusionpay";
+
+        let selectedAmount = 0;
+        let selectedReq = 0;
+
+        const options = document.querySelectorAll('.pack-option');
+        options.forEach(opt => {
+            opt.addEventListener('click', () => {
+                options.forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                selectedAmount = parseInt(opt.dataset.amount);
+                selectedReq = opt.dataset.req;
+            });
+        });
+
+        const payButton = document.getElementById('payButton');
+        const loader = document.getElementById('loader');
+        const errorDiv = document.getElementById('error');
+
+        payButton.addEventListener('click', async () => {
+            const clientName = document.getElementById('clientName').value.trim();
+            const clientNumber = document.getElementById('clientNumber').value.trim();
+
+            errorDiv.textContent = '';
+
+            if (selectedAmount === 0) {
+                errorDiv.textContent = '❌ Choisissez un pack.';
+                return;
+            }
+            if (!clientName || !clientNumber) {
+                errorDiv.textContent = '❌ Remplissez tous les champs.';
+                return;
+            }
+
+            payButton.disabled = true;
+            loader.style.display = 'block';
+
+            try {
+                const fusionPay = new FusionPay("https://www.pay.moneyfusion.net/ANONYX/7f9c3dc93164457f/pay/");
+
+                fusionPay
+                    .totalPrice(selectedAmount)
+                    .addArticle(`Serveur Oracle (${selectedReq} req)`, selectedAmount)
+                    .clientName(clientName)
+                    .clientNumber(clientNumber)
+                    .returnUrl(window.location.href);
+
+                const response = await fusionPay.makePayment();
+
+                if (response.url) {
+                    window.location.href = response.url; 
+                } else {
+                    errorDiv.textContent = "Erreur : " + (response.message || "Problème serveur");
+                }
+            } catch (error) {
+                errorDiv.textContent = "Échec : Vérifiez votre connexion.";
+            } finally {
+                payButton.disabled = false;
+                loader.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
